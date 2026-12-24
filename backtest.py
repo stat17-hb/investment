@@ -7,6 +7,12 @@ import pandas as pd
 import numpy as np
 
 
+def _logsumexp(values) -> float:
+    """수치 오버플로/언더플로 없이 log(sum(exp(v)))를 계산한다."""
+    m = max(values)
+    return m + math.log(sum(math.exp(v - m) for v in values))
+
+
 def _xirr(cash_flows) -> float:
     """금액 가중 연환산 수익률(IRR, 연 %)을 계산한다.
 
@@ -20,30 +26,62 @@ def _xirr(cash_flows) -> float:
     d0 = min(d for d, _ in flows)
     if (d_end - d0).days <= 0:
         return 0.0
-    # 마지막 날 기준 미래가치(FV)로 계산한다. NPV처럼 (1+r)^t로 나누지 않으므로
-    # 기간이 수십 년이어도 0으로 나누는 일이 없고, 지수는 로그로 계산해 넘침을 막는다.
-    years_to_end = [(d_end - d).days / 365.25 for d, _ in flows]
 
-    def growth(rate, t):
-        return math.exp(max(min(t * math.log1p(rate), 700.0), -745.0))
+    # r 대신 k = log(1 + r)로 치환해 로그 공간에서 미래가치(FV)의 부호를 비교한다.
+    # 양수·음수 항을 _logsumexp로 합산하므로 80년+ 장기 구간이나 단기 고수익/급락 구간에서도
+    # 지수 오버플로/언더플로나 클램핑 왜곡 없이 근을 찾을 수 있다.
+    pos = [(math.log(a), (d_end - d).days / 365.25) for d, a in flows if a > 0]
+    neg = [(math.log(-a), (d_end - d).days / 365.25) for d, a in flows if a < 0]
 
-    def fv(rate):
-        return sum(a * growth(rate, t) for (_, a), t in zip(flows, years_to_end))
+    def log_fv_diff(k: float) -> float:
+        log_pos = _logsumexp([la + k * t for la, t in pos])
+        log_neg = _logsumexp([la + k * t for la, t in neg])
+        return log_pos - log_neg
 
-    # 납입(음수)이 먼저, 평가액(양수)이 마지막에 오므로 fv는 rate가 커질수록 줄어든다.
-    lo, hi = -0.9999, 1.0
-    # 기간이 아주 짧으면 연환산 값이 매우 커질 수 있으므로 근을 감쌀 때까지 넓힌다
-    while fv(hi) > 0 and hi < 1e15:
-        hi *= 2
-    if fv(lo) * fv(hi) > 0:
-        return 0.0
-    for _ in range(200):
-        mid = (lo + hi) / 2
-        if fv(mid) > 0:
-            lo = mid
+    def same_sign(a: float, b: float) -> bool:
+        return (a > 0 and b > 0) or (a < 0 and b < 0)
+
+    # 극단적인 단기 고수익/급락 구간에서도 근을 감쌀 수 있도록 필요 시 ±1000까지 동적으로 확장한다.
+    lo, hi = -10.0, 1.0
+    max_k = 1000.0
+    f_lo, f_hi = log_fv_diff(lo), log_fv_diff(hi)
+
+    while same_sign(f_lo, f_hi) and (hi < max_k or lo > -max_k):
+        if abs(f_hi) < abs(f_lo) and hi < max_k:
+            hi = min(hi * 2, max_k)
+            f_hi = log_fv_diff(hi)
+        elif lo > -max_k:
+            lo = max(lo * 2, -max_k)
+            f_lo = log_fv_diff(lo)
         else:
-            hi = mid
-    return (lo + hi) / 2 * 100
+            hi = min(hi * 2, max_k)
+            f_hi = log_fv_diff(hi)
+
+    if same_sign(f_lo, f_hi):
+        return 0.0
+    if f_lo == 0.0:
+        k = lo
+    elif f_hi == 0.0:
+        k = hi
+    else:
+        for _ in range(200):
+            mid = (lo + hi) / 2
+            if mid == lo or mid == hi:
+                break
+            f_mid = log_fv_diff(mid)
+            if f_mid == 0.0:
+                lo = hi = mid
+                break
+            if (f_lo > 0) == (f_mid > 0):
+                lo, f_lo = mid, f_mid
+            else:
+                hi, f_hi = mid, f_mid
+        k = (lo + hi) / 2
+
+    try:
+        return math.expm1(k) * 100
+    except OverflowError:
+        return float('inf')
 
 
 def _twr_daily_returns(values, flows) -> pd.Series:
