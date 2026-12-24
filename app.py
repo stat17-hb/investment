@@ -609,6 +609,14 @@ if buy_hold_splits > 1:
     }[buy_hold_timing]
     st.sidebar.info(f"💡 {buy_hold_splits}개월 동안 {timing_text}에 균등 매수합니다.")
 
+# Buy & Hold 납입금 전액 투자
+buy_hold_invest_all_contributions = st.sidebar.checkbox(
+    "Buy & Hold: 시작 자본과 월 납입금 전액 투자",
+    value=True,
+    help="월 납입금이 있을 때 Buy & Hold가 첫 매수일에 시작 자본을 사고, 이후 매월 납입금을 끝까지 투자합니다. "
+         "끄면 이전 방식대로 분할 매수 기간 동안 1회 매수 금액만 사고 나머지는 현금으로 남습니다."
+)
+
 # Buy & Hold 위험 관리 적용
 buy_hold_use_risk_mgmt = st.sidebar.checkbox(
     "Buy & Hold에도 위험 관리 적용",
@@ -660,7 +668,8 @@ if analyze_button_top or analyze_button_bottom:
                     buy_hold_splits=buy_hold_splits,
                     buy_hold_use_risk_mgmt=buy_hold_use_risk_mgmt,
                     buy_hold_timing=buy_hold_timing,
-                    monthly_contribution=buy_hold_monthly_contribution
+                    monthly_contribution=buy_hold_monthly_contribution,
+                    buy_hold_invest_all_contributions=buy_hold_invest_all_contributions
                 )
                 backtest_results = backtester.run()
 
@@ -869,7 +878,7 @@ if 'backtest_results' in st.session_state:
                 '총 매수 금액',
                 '최종 자산',
                 '총 수익률',
-                '연평균 수익률 (CAGR)'
+                '연환산 수익률 (IRR)'
             ],
             '표준편차 매매법': [
                 f"${backtest_results['initial_capital']:,.2f}",
@@ -969,7 +978,7 @@ if 'backtest_results' in st.session_state:
         with st.expander("📖 주요 지표 설명"):
             st.markdown("""
             ### 수익성 지표
-            - **CAGR (연평균 복리 수익률)**: 투자 기간을 연 단위로 환산한 복리 수익률. 장기 성과 비교에 유용합니다.
+            - **연환산 수익률 (IRR)**: 돈이 들어간 시점을 반영한 연 복리 수익률(금액 가중). 납입이 처음 한 번뿐이면 CAGR과 같습니다.
 
             ### 위험 조정 성과 지표
             - **샤프 비율**: 위험 대비 초과 수익률. 1 이상이면 양호, 2 이상이면 우수합니다.
@@ -977,8 +986,8 @@ if 'backtest_results' in st.session_state:
             - **칼마 비율**: 연평균 수익률을 최대 낙폭으로 나눈 값. 낙폭 대비 수익성을 평가합니다.
 
             ### 위험 지표
-            - **MDD (최대 낙폭)**: 최고점 대비 최대 하락폭. 투자자가 경험할 수 있는 최악의 손실입니다.
-            - **변동성**: 수익률의 표준편차 (연율화). 가격 변동의 크기를 측정합니다.
+            - **MDD (최대 낙폭)**: 최고점 대비 최대 하락폭. 월 납입금이 계좌를 불리는 효과를 뺀 수익률(시간 가중) 기준입니다.
+            - **변동성**: 수익률의 표준편차 (연율화). 샤프·소티노 비율과 함께 납입금 효과를 뺀 일간 수익률로 계산합니다.
 
             ### 거래 지표
             - **총 매수 횟수**: 매수한 총 횟수입니다.
@@ -1006,11 +1015,11 @@ if 'backtest_results' in st.session_state:
 
         with col2:
             if cagr_outperformance > 0:
-                st.success(f"✅ **CAGR 차이**\n\n표준편차 매매법이 Buy & Hold 대비 **{cagr_outperformance:+.2f}%** 높음")
+                st.success(f"✅ **연환산 수익률(IRR) 차이**\n\n표준편차 매매법이 Buy & Hold 대비 **{cagr_outperformance:+.2f}%** 높음")
             elif cagr_outperformance < 0:
-                st.warning(f"⚠️ **CAGR 차이**\n\n표준편차 매매법이 Buy & Hold 대비 **{cagr_outperformance:.2f}%** 낮음")
+                st.warning(f"⚠️ **연환산 수익률(IRR) 차이**\n\n표준편차 매매법이 Buy & Hold 대비 **{cagr_outperformance:.2f}%** 낮음")
             else:
-                st.info("ℹ️ **CAGR 차이**\n\n표준편차 매매법과 Buy & Hold의 CAGR이 동일합니다")
+                st.info("ℹ️ **연환산 수익률(IRR) 차이**\n\n표준편차 매매법과 Buy & Hold의 연환산 수익률이 동일합니다")
 
         st.markdown("---")
 
