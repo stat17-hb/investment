@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from backtest import Backtester
+from backtest import Backtester, _xirr
 
 
 def make_data(prices, index, signal=0):
@@ -79,3 +79,13 @@ def test_trading_logic_unchanged_without_contributions():
         lots = keep
     expected = cash + sum(sh for sh, _ in lots) * prices[-1]
     assert r['final_value'] == pytest.approx(expected)
+
+
+def test_xirr_handles_very_long_history():
+    """80년이 넘는 기간에서도 IRR 계산이 0으로 나누기 오류 없이 끝난다 (PR #18 리뷰)"""
+    rate = _xirr([('1940-01-01', -10_000), ('2026-01-01', 20_000)])
+    years = (pd.Timestamp('2026-01-01') - pd.Timestamp('1940-01-01')).days / 365.25
+    assert rate == pytest.approx((2 ** (1 / years) - 1) * 100, abs=1e-6)
+    # 손실이 큰 경우와 수익이 아주 큰 경우도 계산된다
+    assert _xirr([('1926-01-01', -10_000), ('2026-01-01', 1)]) < -8
+    assert _xirr([('1926-01-01', -1), ('2026-01-01', 1e9)]) > 20
