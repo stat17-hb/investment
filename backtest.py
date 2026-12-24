@@ -5,6 +5,59 @@ import pandas as pd
 import numpy as np
 
 
+def _xirr(cash_flows) -> float:
+    """금액 가중 연환산 수익률(IRR, 연 %)을 계산한다.
+
+    cash_flows: (날짜, 금액) 목록. 납입은 음수, 마지막 평가액은 양수.
+    납입이 처음 한 번뿐이면 일반 CAGR과 같은 값이 된다.
+    """
+    flows = [(pd.Timestamp(d), float(a)) for d, a in cash_flows if a != 0]
+    if len(flows) < 2 or not any(a > 0 for _, a in flows) or not any(a < 0 for _, a in flows):
+        return 0.0
+    d0 = flows[0][0]
+    years = [(d - d0).days / 365.25 for d, _ in flows]
+    if years[-1] <= 0:
+        return 0.0
+
+    def npv(rate):
+        return sum(a / (1 + rate) ** t for (_, a), t in zip(flows, years))
+
+    lo, hi = -0.9999, 1.0
+    while npv(hi) > 0 and hi < 1e6:
+        hi *= 2
+    if npv(lo) * npv(hi) > 0:
+        return 0.0
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        if npv(mid) > 0:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2 * 100
+
+
+def _twr_daily_returns(values, flows) -> pd.Series:
+    """입금 효과를 뺀 일간 수익률(시간 가중 수익률, TWR)
+
+    r[t] = (V[t] - 입금[t]) / V[t-1] - 1
+    납입금이 들어온 날 계좌가 불어난 만큼을 수익으로 세지 않는다.
+    """
+    values = pd.Series(values, dtype=float).reset_index(drop=True)
+    flows = pd.Series(flows, dtype=float).reset_index(drop=True)
+    prev = values.shift(1)
+    returns = (values - flows) / prev - 1
+    returns = returns.where(prev > 0)
+    return returns.iloc[1:].replace([np.inf, -np.inf], np.nan).dropna()
+
+
+def _max_drawdown_from_returns(returns: pd.Series) -> float:
+    """일간 수익률로 만든 수익률 지수의 최대 낙폭 (%)"""
+    if len(returns) == 0:
+        return 0.0
+    index = pd.concat([pd.Series([1.0]), (1 + returns.reset_index(drop=True)).cumprod()], ignore_index=True)
+    return float(((index - index.cummax()) / index.cummax()).min() * 100)
+
+
 class Backtester:
     """
     표준편차 매매법 백테스트
@@ -33,7 +86,8 @@ class Backtester:
         buy_hold_splits: int = 1,
         buy_hold_use_risk_mgmt: bool = False,
         buy_hold_timing: str = "first",
-        monthly_contribution: float = 0.0
+        monthly_contribution: float = 0.0,
+        buy_hold_invest_all_contributions: bool = True
     ):
         """
         Args:
@@ -55,6 +109,9 @@ class Backtester:
             buy_hold_use_risk_mgmt: Buy & Hold에도 위험 관리 적용 여부
             buy_hold_timing: Buy & Hold 매수 시점 ("first": 첫 거래일, "mid": 중순, "last": 마지막 거래일)
             monthly_contribution: 매월 첫 거래일에 계좌에 추가되는 납입금 (기본 0)
+            buy_hold_invest_all_contributions: 월 납입금이 있을 때 Buy & Hold가 시작 자본과
+                모든 월 납입금을 투자할지 여부 (기본 True). False면 이전 방식대로
+                분할 매수 기간(buy_hold_splits) 동안 1회 매수 금액만 산다.
         """
         self.data = data.copy()
         self.initial_capital = initial_capital
@@ -74,6 +131,7 @@ class Backtester:
         self.buy_hold_use_risk_mgmt = buy_hold_use_risk_mgmt
         self.buy_hold_timing = buy_hold_timing
         self.monthly_contribution = monthly_contribution
+        self.buy_hold_invest_all_contributions = buy_hold_invest_all_contributions
 
         self.positions = []
         self.trades = []
@@ -82,6 +140,7 @@ class Backtester:
         self.buy_count = 0  # 총 매수 횟수
         self.last_stop_loss_date = None  # 마지막 손절 발생 일자
         self.total_contributed = self.initial_capital  # 누적 납입 자본
+        self.cash_flows = []  # (날짜, -납입금) — IRR 계산용 (납입은 음수)
 
     def run(self) -> dict:
         """백테스트 실행"""
@@ -89,12 +148,14 @@ class Backtester:
         cash = self.initial_capital
         holdings = []  # (매수가격, 수량, 매수일자)
         last_contribution_month = None
+        self.cash_flows = []
 
-        for row in self.data.itertuples():
+        for i, row in enumerate(self.data.itertuples()):
             idx = row.Index
             current_price = row.Close
             signal = row.Signal
             ma_20 = row.MA_20
+            day_flow = self.initial_capital if i == 0 else 0.0
 
             idx_timestamp = pd.to_datetime(idx, errors='coerce')
             current_month = idx_timestamp.to_period('M') if not pd.isna(idx_timestamp) else None
@@ -106,6 +167,10 @@ class Backtester:
                 cash += self.monthly_contribution
                 self.total_contributed += self.monthly_contribution
                 last_contribution_month = current_month
+                day_flow += self.monthly_contribution
+
+            if day_flow:
+                self.cash_flows.append((idx, -day_flow))
 
             # 매수 조건 체크
             buy_signal = False
@@ -243,7 +308,8 @@ class Backtester:
                 'cash': cash,
                 'holdings_value': holdings_value,
                 'total_value': total_value,
-                'num_positions': len(holdings)
+                'num_positions': len(holdings),
+                'flow': day_flow
             })
 
         # 백테스트 종료 시 보유 중인 모든 포지션 청산
@@ -312,16 +378,17 @@ class Backtester:
             avg_holding_days = 0
             profit_factor = 0
 
-        # 일일 수익률 계산
-        portfolio_df['daily_return'] = portfolio_df['total_value'].pct_change()
-        daily_returns = portfolio_df['daily_return'].dropna()
+        # 일일 수익률 계산 (입금 효과를 뺀 시간 가중 수익률)
+        # 계좌 평가액의 단순 변화율을 쓰면 월 납입금이 들어온 날이 수익으로 잡혀
+        # 변동성·샤프 비율이 부풀고 최대 낙폭은 작아 보인다.
+        daily_returns = _twr_daily_returns(portfolio_df['total_value'], portfolio_df['flow'])
+        portfolio_df['daily_return'] = np.nan
+        portfolio_df.loc[daily_returns.index, 'daily_return'] = daily_returns.values
 
-        # 연평균 복리 수익률 (CAGR)
-        years = len(self.data) / 252  # 252 거래일 = 1년
-        if years > 0 and final_value > 0 and contributed_capital > 0:
-            cagr = (pow(final_value / contributed_capital, 1 / years) - 1) * 100
-        else:
-            cagr = 0
+        # 연환산 수익률: 납입 시점을 반영한 금액 가중 수익률(IRR)
+        # 납입이 처음 한 번뿐이면 일반 CAGR과 같다.
+        last_date = portfolio_df['date'].iloc[-1]
+        cagr = _xirr(self.cash_flows + [(last_date, final_value)])
 
         # 변동성 (연율화)
         volatility = daily_returns.std() * np.sqrt(252) * 100 if len(daily_returns) > 0 else 0
@@ -354,15 +421,11 @@ class Backtester:
         buy_hold_n_splits = buy_hold_stats['n_splits']
         buy_hold_total_contributed = buy_hold_stats['total_contributed']
 
-        # Buy & Hold CAGR
-        if years > 0 and buy_hold_final_value > 0 and buy_hold_total_contributed > 0:
-            buy_hold_cagr = (pow(buy_hold_final_value / buy_hold_total_contributed, 1 / years) - 1) * 100
-        else:
-            buy_hold_cagr = 0
+        # Buy & Hold 연환산 수익률 (IRR)
+        buy_hold_cagr = _xirr(buy_hold_stats['cash_flows'] + [(last_date, buy_hold_final_value)])
 
-        # Buy & Hold 변동성
-        buy_hold_series = pd.Series(buy_hold_portfolio_values)
-        buy_hold_daily_returns = buy_hold_series.pct_change().dropna()
+        # Buy & Hold 변동성 (입금 효과를 뺀 수익률 기준)
+        buy_hold_daily_returns = _twr_daily_returns(buy_hold_portfolio_values, buy_hold_stats['flows'])
         buy_hold_volatility = buy_hold_daily_returns.std() * np.sqrt(252) * 100 if len(buy_hold_daily_returns) > 0 else 0
 
         # Buy & Hold 샤프 비율
@@ -371,9 +434,10 @@ class Backtester:
         else:
             buy_hold_sharpe = 0
 
-        # 최대 낙폭 (MDD)
-        portfolio_df['cummax'] = portfolio_df['total_value'].cummax()
-        portfolio_df['drawdown'] = (portfolio_df['total_value'] - portfolio_df['cummax']) / portfolio_df['cummax'] * 100
+        # 최대 낙폭 (MDD): 입금 효과를 뺀 수익률 지수 기준
+        twr_index = (1 + portfolio_df['daily_return'].fillna(0)).cumprod()
+        portfolio_df['cummax'] = twr_index.cummax()
+        portfolio_df['drawdown'] = (twr_index - portfolio_df['cummax']) / portfolio_df['cummax'] * 100
         max_drawdown = portfolio_df['drawdown'].min()
 
         # 칼마 비율 (CAGR / abs(MDD))
@@ -504,6 +568,10 @@ class Backtester:
             trades: 거래 내역 (위험 관리 적용 시)
         """
         n_months = self.buy_hold_splits
+        # 월 납입금이 있으면 시작 자본과 모든 납입금을 투자한다 (분할 매수 기간과 무관하게 매월 매수)
+        invest_all = self.buy_hold_invest_all_contributions and self.monthly_contribution > 0
+        if invest_all:
+            n_months = self.data.index.to_period('M').nunique()
 
         # 매수 시점에 따라 매수일 찾기
         data_with_month = self.data.copy()
@@ -575,15 +643,19 @@ class Backtester:
         total_contributed = self.initial_capital
         holdings = []  # [{'buy_price': price, 'shares': shares, 'buy_date': date, 'peak_price': price}]
         portfolio_values = []
+        flows = []  # 일별 납입금 (TWR 계산용)
+        cash_flows = []  # (날짜, -납입금) — IRR 계산용 (납입은 음수)
+        pending_contribution = self.initial_capital  # 아직 투자하지 않은 납입금 (invest_all 모드)
         buy_points = []
         trades = []  # 위험 관리로 인한 거래 기록
         last_contribution_month = None
 
         # 매일 시뮬레이션
         months_bought = 0
-        for row in self.data.itertuples():
+        for i, row in enumerate(self.data.itertuples()):
             idx = row.Index
             current_price = row.Close
+            day_flow = self.initial_capital if i == 0 else 0.0
 
             idx_timestamp = pd.to_datetime(idx, errors='coerce')
             current_month = idx_timestamp.to_period('M') if not pd.isna(idx_timestamp) else None
@@ -595,11 +667,18 @@ class Backtester:
                 cash_remaining += self.monthly_contribution
                 total_contributed += self.monthly_contribution
                 last_contribution_month = current_month
+                day_flow += self.monthly_contribution
+                pending_contribution += self.monthly_contribution
 
             # 매수 시점이면 주식 매수
             if idx in buy_dates_set and months_bought < actual_n_months:
                 # 포지션 사이즈 계산
-                if self.position_sizing_method == "fixed":
+                if invest_all:
+                    # 아직 투자하지 않은 납입금 전액 (위험 관리로 판 돈은 재투자하지 않음)
+                    buy_amount = min(pending_contribution, cash_remaining)
+                    if buy_amount <= 0:
+                        buy_amount = None
+                elif self.position_sizing_method == "fixed":
                     buy_amount = capital_per_month
                     if buy_amount is not None and cash_remaining < buy_amount:
                         # Buy & Hold는 고정 납입액을 계속 투자해야 하므로
@@ -607,6 +686,7 @@ class Backtester:
                         shortfall = buy_amount - cash_remaining
                         cash_remaining += shortfall
                         total_contributed += shortfall
+                        day_flow += shortfall
                 else:
                     if self.monthly_contribution > 0:
                         # 동적 방식이라도 월 납입금은 고정 금액으로 투입한다.
@@ -615,6 +695,7 @@ class Backtester:
                             shortfall = buy_amount - cash_remaining
                             cash_remaining += shortfall
                             total_contributed += shortfall
+                            day_flow += shortfall
                     elif self.cash_allocation_pct is not None and self.cash_allocation_pct > 0:
                         # 월 납입금이 없다면 기존 현금 비율 방식 유지
                         buy_amount = cash_remaining * (self.cash_allocation_pct / 100)
@@ -631,6 +712,8 @@ class Backtester:
                     })
                     cash_remaining -= buy_amount
                     months_bought += 1
+                    if invest_all:
+                        pending_contribution -= buy_amount
 
                     buy_points.append({
                         'date': idx,
@@ -719,6 +802,9 @@ class Backtester:
             holdings_value = sum([h['shares'] * current_price for h in holdings])
             current_value = holdings_value + cash_remaining
             portfolio_values.append(current_value)
+            flows.append(day_flow)
+            if day_flow:
+                cash_flows.append((idx, -day_flow))
 
         # 백테스트 종료 시 보유 중인 모든 포지션 청산 (위험 관리 사용 시 거래 기록)
         if holdings and self.buy_hold_use_risk_mgmt:
@@ -761,11 +847,8 @@ class Backtester:
         base_capital = total_contributed if total_contributed > 0 else self.initial_capital
         return_pct = (final_value - base_capital) / base_capital * 100
 
-        # MDD 계산
-        portfolio_series = pd.Series(portfolio_values)
-        cummax = portfolio_series.cummax()
-        drawdown = (portfolio_series - cummax) / cummax * 100
-        max_drawdown_pct = drawdown.min()
+        # MDD 계산 (입금 효과를 뺀 수익률 기준)
+        max_drawdown_pct = _max_drawdown_from_returns(_twr_daily_returns(portfolio_values, flows))
 
         return {
             'shares': total_shares,
@@ -780,5 +863,7 @@ class Backtester:
             'n_splits': actual_n_months,  # 실제 매수한 월 수
             'trades': trades,
             'use_risk_mgmt': self.buy_hold_use_risk_mgmt,
-            'total_contributed': total_contributed
+            'total_contributed': total_contributed,
+            'flows': flows,
+            'cash_flows': cash_flows
         }

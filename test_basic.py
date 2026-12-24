@@ -46,6 +46,7 @@ def test_backtester_tracks_monthly_contributions(synthetic_price_data):
         monthly_contribution=1_000,
         buy_hold_splits=12,
         buy_hold_timing="first",
+        buy_hold_invest_all_contributions=False,  # 이전 방식(분할 매수 기간만 매수) 검증
     )
 
     results = backtester.run()
@@ -96,6 +97,7 @@ def test_buy_hold_dynamic_respects_monthly_contributions(synthetic_price_data):
         monthly_contribution=1_000,
         buy_hold_splits=12,
         buy_hold_timing="first",
+        buy_hold_invest_all_contributions=False,  # 이전 방식(분할 매수 기간만 매수) 검증
     )
 
     results = backtester.run()
