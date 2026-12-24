@@ -1,6 +1,8 @@
 """
 백테스트 엔진
 """
+import math
+
 import pandas as pd
 import numpy as np
 
@@ -14,22 +16,30 @@ def _xirr(cash_flows) -> float:
     flows = [(pd.Timestamp(d), float(a)) for d, a in cash_flows if a != 0]
     if len(flows) < 2 or not any(a > 0 for _, a in flows) or not any(a < 0 for _, a in flows):
         return 0.0
-    d0 = flows[0][0]
-    years = [(d - d0).days / 365.25 for d, _ in flows]
-    if years[-1] <= 0:
+    d_end = max(d for d, _ in flows)
+    d0 = min(d for d, _ in flows)
+    if (d_end - d0).days <= 0:
         return 0.0
+    # 마지막 날 기준 미래가치(FV)로 계산한다. NPV처럼 (1+r)^t로 나누지 않으므로
+    # 기간이 수십 년이어도 0으로 나누는 일이 없고, 지수는 로그로 계산해 넘침을 막는다.
+    years_to_end = [(d_end - d).days / 365.25 for d, _ in flows]
 
-    def npv(rate):
-        return sum(a / (1 + rate) ** t for (_, a), t in zip(flows, years))
+    def growth(rate, t):
+        return math.exp(max(min(t * math.log1p(rate), 700.0), -745.0))
 
+    def fv(rate):
+        return sum(a * growth(rate, t) for (_, a), t in zip(flows, years_to_end))
+
+    # 납입(음수)이 먼저, 평가액(양수)이 마지막에 오므로 fv는 rate가 커질수록 줄어든다.
     lo, hi = -0.9999, 1.0
-    while npv(hi) > 0 and hi < 1e6:
+    # 기간이 아주 짧으면 연환산 값이 매우 커질 수 있으므로 근을 감쌀 때까지 넓힌다
+    while fv(hi) > 0 and hi < 1e15:
         hi *= 2
-    if npv(lo) * npv(hi) > 0:
+    if fv(lo) * fv(hi) > 0:
         return 0.0
     for _ in range(200):
         mid = (lo + hi) / 2
-        if npv(mid) > 0:
+        if fv(mid) > 0:
             lo = mid
         else:
             hi = mid
