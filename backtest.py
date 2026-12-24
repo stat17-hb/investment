@@ -32,7 +32,8 @@ def _xirr(cash_flows) -> float:
 
     # 납입(음수)이 먼저, 평가액(양수)이 마지막에 오므로 fv는 rate가 커질수록 줄어든다.
     lo, hi = -0.9999, 1.0
-    while fv(hi) > 0 and hi < 1e4:
+    # 기간이 아주 짧으면 연환산 값이 매우 커질 수 있으므로 근을 감쌀 때까지 넓힌다
+    while fv(hi) > 0 and hi < 1e15:
         hi *= 2
     if fv(lo) * fv(hi) > 0:
         return 0.0

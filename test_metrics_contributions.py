@@ -89,3 +89,9 @@ def test_xirr_handles_very_long_history():
     # 손실이 큰 경우와 수익이 아주 큰 경우도 계산된다
     assert _xirr([('1926-01-01', -10_000), ('2026-01-01', 1)]) < -8
     assert _xirr([('1926-01-01', -1), ('2026-01-01', 1e9)]) > 20
+
+
+def test_xirr_handles_very_short_period_with_large_gain():
+    """하루 만에 3% 오른 경우처럼 연환산 값이 아주 커도 0으로 떨어지지 않는다 (PR #19 리뷰)"""
+    rate = _xirr([('2026-01-01', -10_000), ('2026-01-02', 10_300)])
+    assert rate == pytest.approx((1.03 ** 365.25 - 1) * 100, rel=1e-6)
