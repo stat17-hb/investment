@@ -82,16 +82,71 @@ def test_trading_logic_unchanged_without_contributions():
 
 
 def test_xirr_handles_very_long_history():
-    """80년이 넘는 기간에서도 IRR 계산이 0으로 나누기 오류 없이 끝난다 (PR #18 리뷰)"""
+    """80년이 넘는 기간에서도 IRR 계산이 오버플로/0으로 나누기 오류 없이 끝난다 (PR #18 리뷰)"""
     rate = _xirr([('1940-01-01', -10_000), ('2026-01-01', 20_000)])
     years = (pd.Timestamp('2026-01-01') - pd.Timestamp('1940-01-01')).days / 365.25
     assert rate == pytest.approx((2 ** (1 / years) - 1) * 100, abs=1e-6)
-    # 손실이 큰 경우와 수익이 아주 큰 경우도 계산된다
-    assert _xirr([('1926-01-01', -10_000), ('2026-01-01', 1)]) < -8
-    assert _xirr([('1926-01-01', -1), ('2026-01-01', 1e9)]) > 20
+    # 100년 구간에서 큰 손실/고수익 및 다중 현금흐름도 정확히 계산된다
+    years_100 = (pd.Timestamp('2026-01-01') - pd.Timestamp('1926-01-01')).days / 365.25
+    assert _xirr([('1926-01-01', -10_000), ('2026-01-01', 1)]) == pytest.approx(
+        ((1 / 10_000) ** (1 / years_100) - 1) * 100, abs=1e-6
+    )
+    assert _xirr([('1926-01-01', -1), ('2026-01-01', 1e9)]) == pytest.approx(
+        (1e9 ** (1 / years_100) - 1) * 100, rel=1e-6
+    )
+    # 100년+ 다중 납입: 연 8% 복리 성장 검증
+    dates = ['1920-01-01', '1970-01-01', '2000-01-01']
+    end_date = pd.Timestamp('2026-01-01')
+    target_r = 0.08
+    final_val = sum(
+        1_000 * (1 + target_r) ** ((end_date - pd.Timestamp(d)).days / 365.25)
+        for d in dates
+    )
+    flows = [(d, -1_000) for d in dates] + [(end_date, final_val)]
+    assert _xirr(flows) == pytest.approx(target_r * 100, abs=1e-6)
 
 
-def test_xirr_handles_very_short_period_with_large_gain():
-    """하루 만에 3% 오른 경우처럼 연환산 값이 아주 커도 0으로 떨어지지 않는다 (PR #19 리뷰)"""
-    rate = _xirr([('2026-01-01', -10_000), ('2026-01-02', 10_300)])
-    assert rate == pytest.approx((1.03 ** 365.25 - 1) * 100, rel=1e-6)
+def test_xirr_handles_very_short_period_with_large_gain_and_drop():
+    """단기 고수익(1일 +3%, +20%) 및 단기 급락(1일 -5%)도 상·하한에 잘리지 않고 근을 찾는다"""
+    # 1일 +3% (연환산 약 4,884,132.44%)
+    rate_3pct = _xirr([('2026-01-01', -10_000), ('2026-01-02', 10_300)])
+    assert rate_3pct == pytest.approx((1.03 ** 365.25 - 1) * 100, rel=1e-6)
+
+    # 1일 +20% (기존 선형 상한 1e15를 훨씬 초과하는 연환산 수익률)
+    rate_20pct = _xirr([('2026-01-01', -10_000), ('2026-01-02', 12_000)])
+    assert rate_20pct == pytest.approx((1.20 ** 365.25 - 1) * 100, rel=1e-6)
+
+    # 1일 -5% (기존 선형 하한 -0.9999보다 낮은 연환산 수익률)
+    rate_drop = _xirr([('2026-01-01', -10_000), ('2026-01-02', 9_500)])
+    assert rate_drop == pytest.approx((0.95 ** 365.25 - 1) * 100, abs=1e-6)
+
+
+def test_xirr_multi_cashflow_accuracy():
+    """여러 시점의 납입·중도 인출 및 마지막 날 납입이 포함된 다중 현금흐름의 IRR을 정확히 계산한다"""
+    end_date = pd.Timestamp('2025-01-01')
+    target_r = 0.12
+    # 납입(-), 중도 인출(+), 마지막 날 납입(-) 포함
+    intermediate = [
+        ('2022-01-01', -10_000),
+        ('2022-07-01', -5_000),
+        ('2023-06-15', 3_000),
+        ('2024-03-01', -2_000),
+        ('2025-01-01', -1_000),
+    ]
+    final_val = -sum(
+        amt * (1 + target_r) ** ((end_date - pd.Timestamp(d)).days / 365.25)
+        for d, amt in intermediate
+    )
+    flows = intermediate + [(end_date, final_val)]
+    assert _xirr(flows) == pytest.approx(target_r * 100, abs=1e-6)
+
+
+def test_xirr_edge_cases_return_zero():
+    """현금흐름 2건 미만, 기간 0일, 모두 양수/음수일 때는 0.0을 반환한다"""
+    assert _xirr([]) == 0.0
+    assert _xirr([('2026-01-01', -10_000)]) == 0.0
+    assert _xirr([('2026-01-01', -10_000), ('2026-01-02', 0)]) == 0.0
+    assert _xirr([('2026-01-01', -10_000), ('2026-01-01', 12_000)]) == 0.0
+    assert _xirr([('2026-01-01', 1_000), ('2027-01-01', 2_000)]) == 0.0
+    assert _xirr([('2026-01-01', -1_000), ('2027-01-01', -2_000)]) == 0.0
+    assert _xirr([('2026-01-01', -10_000), ('2027-01-01', 10_000)]) == pytest.approx(0.0, abs=1e-9)
