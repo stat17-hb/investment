@@ -1,6 +1,6 @@
 # 표준편차 매매법으로 QLD·QQQ 하락일 매수
 
-psystat 243번 글 [떨어질 때만 사도 결과는 적립식과 같았다](https://psystat.tistory.com/243)의 숫자를 다시 계산하는 코드다.
+psystat 243번 글 [표준편차 매매법 QLD 20년 백테스트, 떨어질 때만 사면 적립식을 이길까](https://psystat.tistory.com/243)의 숫자를 다시 계산하는 코드다.
 엔진은 저장소의 `strategies/stddev/`(예전 대시보드 앱과 같은 코드)를 그대로 쓴다.
 
 ## 실행

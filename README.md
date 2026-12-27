@@ -7,8 +7,8 @@
 
 | 글 | 기준일 | 폴더 | 내용 |
 |---|---|---|---|
-| [243. 떨어질 때만 사도 결과는 적립식과 같았다](https://psystat.tistory.com/243) | 2026-12-23 | [research/stddev_dip_buy](research/stddev_dip_buy) | 표준편차 매매법(하락일 매수)과 트레일링 스톱, QLD·QQQ |
-| 244. TQQQ는 한 번에 넣는 게 열에 아홉 번 이겼다 | 2026-12-24 | [research/lump_vs_dca](research/lump_vs_dca) | QQQ·QLD·TQQQ 한 번에 넣기 vs 매달 나눠 넣기 |
+| [243. 표준편차 매매법 QLD 20년 백테스트, 떨어질 때만 사면 적립식을 이길까](https://psystat.tistory.com/243) | 2026-12-23 | [research/stddev_dip_buy](research/stddev_dip_buy) | 표준편차 매매법(하락일 매수)과 트레일링 스톱, QLD·QQQ |
+| [248. TQQQ 한 번에 살까 나눠 살까: QQQ·QLD·TQQQ 실제 데이터로 5년씩 돌려 봤다](https://psystat.tistory.com/248) | 2026-12-24 | [research/lump_vs_dca](research/lump_vs_dca) | QQQ·QLD·TQQQ 한 번에 넣기 vs 매달 나눠 넣기 |
 
 ## 폴더 구조
 
@@ -16,7 +16,7 @@
 investment/
 ├── research/                글 하나당 폴더 하나
 │   ├── stddev_dip_buy/      243번 글 (run.py, data/, results.json, README.md)
-│   ├── lump_vs_dca/         244번 글
+│   ├── lump_vs_dca/         248번 글
 │   └── _template/           새 글 폴더를 만들 때 복사하는 틀
 ├── common/                  여러 글이 같이 쓰는 코드
 │   ├── prices.py            가격 CSV 읽기·저장, yfinance로 받기
@@ -42,7 +42,7 @@ cd investment
 pip install -r requirements.txt
 
 python research/stddev_dip_buy/run.py      # 243번 글
-python research/lump_vs_dca/lump_vs_dca.py  # 244번 글
+python research/lump_vs_dca/lump_vs_dca.py  # 248번 글
 ```
 
 `--download`를 주면 yfinance로 가격을 새로 받는다. 수정주가는 배당이 나올 때마다 조금씩 바뀌므로, 새로 받으면 숫자가 글과 조금 다를 수 있다.
