@@ -3,7 +3,7 @@ Lookahead Bias 수정 검증 테스트
 """
 import pandas as pd
 import numpy as np
-from strategy import StandardDeviationStrategy
+from strategies.stddev.strategy import StandardDeviationStrategy
 
 # 간단한 테스트 데이터 생성
 np.random.seed(42)

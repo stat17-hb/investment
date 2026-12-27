@@ -1,0 +1,168 @@
+{
+ "QLD": {
+  "period": [
+   "2007-06-22",
+   "2026-12-23"
+  ],
+  "dca_monthly": {
+   "final_value": 7598788,
+   "contributed": 245000,
+   "irr_pct": 28.29,
+   "mdd_pct": -83.1
+  },
+  "1sigma_no_ts": {
+   "final_value": 7553431,
+   "contributed": 245000,
+   "irr_pct": 28.24,
+   "mdd_pct": -82.8,
+   "avg_cash_pct": 1.2,
+   "buys": 245,
+   "trailing_stop_sells": 0
+  },
+  "2sigma_no_ts": {
+   "final_value": 5298046,
+   "contributed": 245000,
+   "irr_pct": 25.47,
+   "mdd_pct": -74.3,
+   "avg_cash_pct": 12.3,
+   "buys": 184,
+   "trailing_stop_sells": 0
+  },
+  "1sigma_ts30": {
+   "final_value": 370616,
+   "contributed": 245000,
+   "irr_pct": 3.89,
+   "mdd_pct": -58.3,
+   "avg_cash_pct": 61.7,
+   "buys": 561,
+   "trailing_stop_sells": 550
+  },
+  "2sigma_ts30": {
+   "final_value": 279843,
+   "contributed": 245000,
+   "irr_pct": 1.28,
+   "mdd_pct": -39.6,
+   "avg_cash_pct": 84.6,
+   "buys": 191,
+   "trailing_stop_sells": 187
+  },
+  "signals": {
+   "per_year_1sigma": 32.0,
+   "per_year_2sigma": 9.8
+  },
+  "forward_mean_return_pct": {
+   "20": {
+    "any_day": 2.3,
+    "after_1sigma": 2.0,
+    "after_2sigma": 0.9
+   },
+   "60": {
+    "any_day": 7.1,
+    "after_1sigma": 7.3,
+    "after_2sigma": 6.8
+   },
+   "250": {
+    "any_day": 33.5,
+    "after_1sigma": 30.3,
+    "after_2sigma": 32.5
+   }
+  },
+  "tail_pct": {
+   "le_-1sigma": {
+    "actual": 12.7,
+    "normal": 15.87
+   },
+   "le_-2sigma": {
+    "actual": 3.89,
+    "normal": 2.28
+   },
+   "le_-3sigma": {
+    "actual": 1.02,
+    "normal": 0.13
+   }
+  }
+ },
+ "QQQ": {
+  "period": [
+   "2000-03-08",
+   "2026-12-23"
+  ],
+  "dca_monthly": {
+   "final_value": 3714656,
+   "contributed": 332000,
+   "irr_pct": 14.6,
+   "mdd_pct": -83.0
+  },
+  "1sigma_no_ts": {
+   "final_value": 3704871,
+   "contributed": 332000,
+   "irr_pct": 14.58,
+   "mdd_pct": -80.3,
+   "avg_cash_pct": 0.7,
+   "buys": 332,
+   "trailing_stop_sells": 0
+  },
+  "2sigma_no_ts": {
+   "final_value": 2330039,
+   "contributed": 332000,
+   "irr_pct": 12.02,
+   "mdd_pct": -45.8,
+   "avg_cash_pct": 36.1,
+   "buys": 226,
+   "trailing_stop_sells": 0
+  },
+  "1sigma_ts30": {
+   "final_value": 1353795,
+   "contributed": 332000,
+   "irr_pct": 8.93,
+   "mdd_pct": -74.3,
+   "avg_cash_pct": 27.4,
+   "buys": 587,
+   "trailing_stop_sells": 442
+  },
+  "2sigma_ts30": {
+   "final_value": 668295,
+   "contributed": 332000,
+   "irr_pct": 4.69,
+   "mdd_pct": -26.0,
+   "avg_cash_pct": 70.7,
+   "buys": 226,
+   "trailing_stop_sells": 178
+  },
+  "signals": {
+   "per_year_1sigma": 33.2,
+   "per_year_2sigma": 8.4
+  },
+  "forward_mean_return_pct": {
+   "20": {
+    "any_day": 0.8,
+    "after_1sigma": 0.8,
+    "after_2sigma": 0.9
+   },
+   "60": {
+    "any_day": 2.6,
+    "after_1sigma": 2.4,
+    "after_2sigma": 3.7
+   },
+   "250": {
+    "any_day": 12.6,
+    "after_1sigma": 10.0,
+    "after_2sigma": 13.9
+   }
+  },
+  "tail_pct": {
+   "le_-1sigma": {
+    "actual": 13.18,
+    "normal": 15.87
+   },
+   "le_-2sigma": {
+    "actual": 3.35,
+    "normal": 2.28
+   },
+   "le_-3sigma": {
+    "actual": 0.77,
+    "normal": 0.13
+   }
+  }
+ }
+}

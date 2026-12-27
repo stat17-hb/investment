@@ -3,8 +3,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from backtest import Backtester
-from strategy import StandardDeviationStrategy
+from strategies.stddev.backtest import Backtester
+from strategies.stddev.strategy import StandardDeviationStrategy
 
 
 @pytest.fixture

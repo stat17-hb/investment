@@ -8,9 +8,17 @@ from plotly.subplots import make_subplots
 import numpy as np
 import time
 
+import sys
+from pathlib import Path
+
+# 엔진은 저장소 루트의 strategies/stddev 에 있다
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from data_fetcher import DataFetcher
-from strategy import StandardDeviationStrategy
-from backtest import Backtester
+from strategies.stddev.strategy import StandardDeviationStrategy
+from strategies.stddev.backtest import Backtester
 
 
 # 데이터 가져오기 함수 (캐싱 적용)

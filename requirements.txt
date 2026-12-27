@@ -1,6 +1,7 @@
-streamlit>=1.31.0
-yfinance>=0.2.36
+# 백테스트 실행에 필요한 패키지
 pandas>=2.0.0
 numpy>=1.24.0
-plotly>=5.18.0
-requests>=2.31.0
+# --download 로 가격을 새로 받을 때만 필요
+yfinance>=0.2.36
+# 테스트
+pytest>=7.0

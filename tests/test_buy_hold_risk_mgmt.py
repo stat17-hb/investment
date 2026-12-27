@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from backtest import Backtester
+from strategies.stddev.backtest import Backtester
 
 
 def test_buy_hold_risk_management_final_liquidation_does_not_double_count():

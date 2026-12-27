@@ -3,8 +3,8 @@
 """
 import pandas as pd
 import numpy as np
-from strategy import StandardDeviationStrategy
-from backtest import Backtester
+from strategies.stddev.strategy import StandardDeviationStrategy
+from strategies.stddev.backtest import Backtester
 
 # 테스트 데이터 생성 (상승 추세 데이터)
 np.random.seed(42)

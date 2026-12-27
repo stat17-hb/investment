@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from backtest import Backtester, _xirr
+from strategies.stddev.backtest import Backtester, _xirr
 
 
 def make_data(prices, index, signal=0):
