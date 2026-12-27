@@ -1,6 +1,6 @@
 # QQQ·QLD·TQQQ 한 번에 넣기 vs 매달 나눠 넣기
 
-psystat 블로그 글 "TQQQ는 한 번에 넣는 게 열에 아홉 번 이겼다"의 숫자를 다시 계산하는 코드다.
+psystat 248번 글 [TQQQ 한 번에 살까 나눠 살까: QQQ·QLD·TQQQ 실제 데이터로 5년씩 돌려 봤다](https://psystat.tistory.com/248)의 숫자를 다시 계산하는 코드다.
 
 ## 실행
 

@@ -63,7 +63,7 @@ git push origin <your-branch-name>
    ```
    Repository: stat17-hb/investment
    Branch: claude/test-standard-deviation-trading-011CUNJadSgHKbWmXBk3f9jk
-   Main file path: app.py
+   Main file path: legacy/dashboard/app.py
    ```
 3. **"Deploy!"** 버튼 클릭
 
