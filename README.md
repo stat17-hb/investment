@@ -9,7 +9,7 @@
 |---|---|---|---|
 | [243. 표준편차 매매법 QLD 20년 백테스트, 떨어질 때만 사면 적립식을 이길까](https://psystat.tistory.com/243) | 2026-12-23 | [research/stddev_dip_buy](research/stddev_dip_buy) | 표준편차 매매법(하락일 매수)과 트레일링 스톱, QLD·QQQ |
 | [248. TQQQ 한 번에 살까 나눠 살까: QQQ·QLD·TQQQ 실제 데이터로 5년씩 돌려 봤다](https://psystat.tistory.com/248) | 2026-12-24 | [research/lump_vs_dca](research/lump_vs_dca) | QQQ·QLD·TQQQ 한 번에 넣기 vs 매달 나눠 넣기 |
-| 연금저축 중도해지, 세액공제 16.5%면 손해 없을까 — 600만원·10년 계산 (발행 후 링크 추가 예정) | 2026-12-31 | [research/pension_savings_before_house](research/pension_savings_before_house) | 연금저축 중도해지 vs 일반계좌 세후 비교, 세액공제 16.5%·13.2%·국내·해외형 ETF·600만원 |
+| [249. 연금저축 중도해지, 세액공제 16.5%면 손해 없을까 — 600만원·10년 계산](https://psystat.tistory.com/249) | 2026-12-31 | [research/pension_savings_before_house](research/pension_savings_before_house) | 연금저축 중도해지 vs 일반계좌 세후 비교, 세액공제 16.5%·13.2%·국내·해외형 ETF·600만원 |
 
 ## 폴더 구조
 
